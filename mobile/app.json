@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Sparkmatch",
+    "slug": "sparkmatch",
+    "scheme": "sparkmatch",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#FF4F81"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.demo.sparkmatch"
+    },
+    "android": {
+      "package": "dev.demo.sparkmatch",
+      "adaptiveIcon": {
+        "backgroundColor": "#FF4F81",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "apiUrl": "http://localhost:8000"
+    }
+  }
+}
