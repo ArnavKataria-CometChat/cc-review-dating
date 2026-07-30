@@ -39,6 +39,25 @@ export function CallSurfaces() {
   const anyCallActive = useRef(false);
   anyCallActive.current = Boolean(incomingCall || outgoingCall || ongoingCall);
 
+  // Close the ongoing-call Modal + release the session. CometChatOngoingCall has
+  // NO onCallEnded prop and does not emit ccCallEnded, so on end it just shows a
+  // terminal "The session has ended." with nothing to dismiss it — leaving the
+  // Modal stranded. We wire this into the call-settings OngoingCallListener below
+  // (onCallEnded / onCallEndButtonPressed) so the Modal always closes.
+  const endOngoingCall = () => {
+    setOngoingCall(null);
+    try {
+      CometChatCalls.endSession();
+    } catch {
+      /* no active media session */
+    }
+    try {
+      CometChat.clearActiveCall();
+    } catch {
+      /* no active call */
+    }
+  };
+
   useEffect(() => {
     /**
      * The teardown frame. Dismisses every call overlay (callee included) and
@@ -150,11 +169,21 @@ export function CallSurfaces() {
             <CometChatOngoingCall
               sessionID={ongoingCall.getSessionId()}
               callSettingsBuilder={
-                new CometChatCalls.CallSettingsBuilder().setIsAudioOnlyCall(
-                  ongoingCall.getType() === CometChat.CALL_TYPE.AUDIO,
-                ) as unknown as typeof CometChatCalls.CallSettingsBuilder
+                new CometChatCalls.CallSettingsBuilder()
+                  .setIsAudioOnlyCall(
+                    ongoingCall.getType() === CometChat.CALL_TYPE.AUDIO,
+                  )
+                  // Close the Modal on end / local hang-up — otherwise it strands
+                  // on "The session has ended." (CometChatOngoingCall emits no
+                  // end event of its own).
+                  .setCallEventListener(
+                    new CometChatCalls.OngoingCallListener({
+                      onCallEnded: () => endOngoingCall(),
+                      onCallEndButtonPressed: () => endOngoingCall(),
+                    }),
+                  ) as unknown as typeof CometChatCalls.CallSettingsBuilder
               }
-              onError={() => setOngoingCall(null)}
+              onError={() => endOngoingCall()}
             />
           </View>
         ) : null}
