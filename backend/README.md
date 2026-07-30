@@ -1,10 +1,10 @@
-# Dating App — Backend (Phase A baseline)
+# Dating App — Backend
 
 FastAPI backend for a dating app. Members discover and like each other; a **mutual
 like creates a Match**; moderators keep it safe; support helps; admins own the
-platform. This is the **Phase A baseline — no chat/calling**. The seams that Phase B
-(CometChat 1:1 chat + calling, gated on a match) will build on are left in place but
-unimplemented (see [Phase B seams](#phase-b-seams)).
+platform. **Phase B** adds the server-side **CometChat** integration — per-user auth
+tokens, role mapping, match-gated 1:1 chat + calling, and staff-only report-escalation
+groups (see [CometChat integration](#cometchat-integration-phase-b)).
 
 > Part of a monorepo. This folder is the **backend** service. Other clients
 > (Next.js web, React Native app) consume this API over REST. Every user has a
@@ -62,6 +62,11 @@ Support (`/support/*`)
 
 Admin (`/admin/*`)
 - `GET  /admin/settings` · `GET /admin/staff` · `PATCH /admin/staff/{id}/role` · `GET /admin/audit`
+
+Chat (`/chat/*`, CometChat — any authenticated role)
+- `GET  /chat/config` — client-safe `{app_id, region, configured}` (no secrets)
+- `POST /chat/token` — provisions the caller's CometChat user (with role) and mints a
+  per-user auth token; UID is derived from the session, never the request body
 
 Meta: `GET /` (demo logins) · `GET /health` · interactive docs at `/docs`.
 
@@ -131,19 +136,32 @@ target), exiting non-zero on any failure:
 ./verify.sh
 ```
 
-## Phase B seams
+## CometChat integration (Phase B)
 
-Left unbuilt on purpose (no chat/SDK code in Phase A):
+The backend is the **server-side half** of the CometChat integration (`app/cometchat.py`).
+It talks to the CometChat **Chat REST API v3** using the `COMETCHAT_REST_API_KEY`
+(fullAccess, server-only); clients only ever get `app_id` + `region` + a per-user
+**auth token** from `POST /chat/token`. Every call is **best-effort** — if CometChat is
+unconfigured or unreachable the core dating API is unaffected and the local DB stays the
+source of truth.
 
-- **Match gating.** `app/services.py::chat_unlocked(a, b)` is the single gate: a
-  conversation/call may exist **only** for an **active match between two members**
-  who have not blocked each other. `MatchOut.chat_unlocked` already exposes it to
-  clients. `revoke_match_between` (called on block/unmatch) flips a match inactive
-  so Phase B chat + calling tear down with it.
-- **Report escalation.** `ReportStatus.escalated` marks a report whose staff-only
-  review group (moderator + support + admin — **never members**) Phase B will open;
-  resolving/dismissing closes it.
-- **CometChat env.** `COMETCHAT_*` placeholders already read from the environment;
-  unused in Phase A.
-- **Extensible nav.** The API is grouped so a "Chats" entry slots into the member
-  dashboard in Phase B without reshaping existing routes.
+- **User + role mapping.** Each app user maps to a CometChat user with `uid = <user.id>`,
+  carrying the RBAC role both as the CometChat `role` field and in `metadata`/`tags`. The
+  four roles are provisioned in CometChat (idempotent). Provisioning + token minting
+  happen lazily on `POST /chat/token`.
+- **1:1 gating (chat + calling).** A conversation/call is only surfaced by clients on an
+  **active Match** (`chat_unlocked`). On **unmatch** (`/matches/{id}/unmatch`) or **block**
+  (`/blocks`) the pair is **blocked in CometChat both directions** — killing messages *and*
+  calls (an in-flight/next call can't start). A later **re-match** (`/likes`) unblocks them.
+- **Report-escalation group (group chat + group voice/video).** Setting a report to
+  `escalated` (`PATCH /moderation/reports/{id}`) opens a **private, staff-only** CometChat
+  group `report-<id>` (moderators + support + admins; **never** the reported member or
+  reporter). Resolving/dismissing deletes the group. Escalation creates no member↔member
+  conversation.
+- **"Chats" entry for every role.** `POST /chat/token` is available to all roles, so each
+  role's dashboard can open the conversation inbox in one tap (frontend clients — web /
+  mobile — live in sibling components).
+
+> Client call-teardown (dismissing a dead call screen on the callee side and releasing the
+> local call session) is a **client-SDK** responsibility handled in the web/mobile
+> components; the backend has no call UI or session to tear down.

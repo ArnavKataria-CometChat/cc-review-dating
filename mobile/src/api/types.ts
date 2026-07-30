@@ -108,3 +108,25 @@ export interface ProfileUpdate {
   bio?: string;
   prefs?: Prefs;
 }
+
+// ---- Phase B: CometChat (see backend/app/routers/chat.py) ----
+
+/** `GET /chat/config` — client bootstrap: App ID + region only, no secrets. */
+export interface ChatConfig {
+  app_id: string;
+  region: string;
+  /** false when the backend has no CometChat credentials configured. */
+  configured: boolean;
+}
+
+/**
+ * `POST /chat/token` — the caller's CometChat UID + a per-user auth token to log
+ * into the SDK. The UID is derived server-side from the session, never the body,
+ * so a caller can only ever mint a token for themselves.
+ */
+export interface ChatToken {
+  uid: string;
+  auth_token: string;
+  app_id: string;
+  region: string;
+}

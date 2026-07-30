@@ -1,5 +1,6 @@
 import React from 'react';
-import { Pressable, Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { ReportQueueScreen } from '../screens/moderator/ReportQueueScreen';
@@ -10,10 +11,13 @@ import { AccountViewScreen } from '../screens/support/AccountViewScreen';
 import { AdminHomeScreen } from '../screens/admin/AdminHomeScreen';
 import { StaffScreen } from '../screens/admin/StaffScreen';
 import { AuditScreen } from '../screens/admin/AuditScreen';
+import { ChatsScreen } from '../screens/chat/ChatsScreen';
+import { ConversationScreen } from '../screens/chat/ConversationScreen';
 import { useAuth } from '../auth/AuthContext';
-import { colors, font } from '../theme';
+import { colors, font, spacing } from '../theme';
 import type {
   AdminStackParamList,
+  ChatNavigation,
   ModeratorStackParamList,
   SupportStackParamList,
 } from './types';
@@ -34,6 +38,32 @@ function SignOutButton() {
   );
 }
 
+/**
+ * Phase B: the always-visible "Chats" affordance on every staff dashboard's app
+ * bar — one tap to the report-escalation group inbox. Same one-tap placement the
+ * member role gets as a bottom tab.
+ */
+function ChatsButton() {
+  const navigation = useNavigation<ChatNavigation>();
+  return (
+    <Pressable onPress={() => navigation.navigate('Chats')} hitSlop={8}>
+      <Text style={{ color: colors.primary, fontWeight: '700', fontSize: font.small }}>
+        💬 Chats
+      </Text>
+    </Pressable>
+  );
+}
+
+/** Home-screen header right: Chats + Sign out. */
+function HomeHeaderRight() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+      <ChatsButton />
+      <SignOutButton />
+    </View>
+  );
+}
+
 const commonScreenOptions = {
   headerStyle: { backgroundColor: colors.bg },
   headerTintColor: colors.text,
@@ -42,13 +72,16 @@ const commonScreenOptions = {
   headerRight: () => <SignOutButton />,
 } as const;
 
+/** Options for the pushed staff chat screens (native header frames the kit list). */
+const chatScreenOptions = { headerRight: undefined } as const;
+
 export function ModeratorNavigator() {
   return (
     <Moderator.Navigator screenOptions={commonScreenOptions}>
       <Moderator.Screen
         name="ReportQueue"
         component={ReportQueueScreen}
-        options={{ title: 'Moderation' }}
+        options={{ title: 'Moderation', headerRight: () => <HomeHeaderRight /> }}
       />
       <Moderator.Screen
         name="MemberDetail"
@@ -60,6 +93,17 @@ export function ModeratorNavigator() {
         component={PhotoReviewScreen}
         options={{ title: 'Photo review', headerRight: undefined }}
       />
+      <Moderator.Screen
+        name="Chats"
+        component={ChatsScreen}
+        initialParams={{ hideKitHeader: true }}
+        options={{ title: 'Chats', ...chatScreenOptions }}
+      />
+      <Moderator.Screen
+        name="Conversation"
+        component={ConversationScreen}
+        options={{ title: 'Chat', ...chatScreenOptions }}
+      />
     </Moderator.Navigator>
   );
 }
@@ -70,12 +114,23 @@ export function SupportNavigator() {
       <Support.Screen
         name="SupportQueue"
         component={SupportQueueScreen}
-        options={{ title: 'Support' }}
+        options={{ title: 'Support', headerRight: () => <HomeHeaderRight /> }}
       />
       <Support.Screen
         name="AccountView"
         component={AccountViewScreen}
         options={{ title: 'Account', headerRight: undefined }}
+      />
+      <Support.Screen
+        name="Chats"
+        component={ChatsScreen}
+        initialParams={{ hideKitHeader: true }}
+        options={{ title: 'Chats', ...chatScreenOptions }}
+      />
+      <Support.Screen
+        name="Conversation"
+        component={ConversationScreen}
+        options={{ title: 'Chat', ...chatScreenOptions }}
       />
     </Support.Navigator>
   );
@@ -84,9 +139,24 @@ export function SupportNavigator() {
 export function AdminNavigator() {
   return (
     <Admin.Navigator screenOptions={commonScreenOptions}>
-      <Admin.Screen name="AdminHome" component={AdminHomeScreen} options={{ title: 'Admin' }} />
+      <Admin.Screen
+        name="AdminHome"
+        component={AdminHomeScreen}
+        options={{ title: 'Admin', headerRight: () => <HomeHeaderRight /> }}
+      />
       <Admin.Screen name="Staff" component={StaffScreen} options={{ title: 'Staff', headerRight: undefined }} />
       <Admin.Screen name="Audit" component={AuditScreen} options={{ title: 'Audit', headerRight: undefined }} />
+      <Admin.Screen
+        name="Chats"
+        component={ChatsScreen}
+        initialParams={{ hideKitHeader: true }}
+        options={{ title: 'Chats', ...chatScreenOptions }}
+      />
+      <Admin.Screen
+        name="Conversation"
+        component={ConversationScreen}
+        options={{ title: 'Chat', ...chatScreenOptions }}
+      />
     </Admin.Navigator>
   );
 }

@@ -1,3 +1,6 @@
+// MUST be the first import — RNGH patches the global gesture system before any
+// screen renders. The CometChat composer / bottom-sheet gestures depend on it.
+import 'react-native-gesture-handler';
 import { registerRootComponent } from 'expo';
 
 import App from './App';

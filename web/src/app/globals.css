@@ -756,3 +756,111 @@ table.data tr:last-child td {
     display: initial;
   }
 }
+
+/* ---- CometChat (Phase B) -------------------------------------------------- */
+/* The Chats inbox: conversation list + open thread. The kit fills its bounded
+   container. Per the kit's layout rules we do NOT set overflow:hidden or a fixed
+   height on `.cometchat` (the kit root) or override the kit body height — we bind
+   `.cometchat` with a flex column + flex:1 1 0 and let the kit's own overflow-y
+   scroller work. */
+.chat-shell {
+  display: flex;
+  height: calc(100dvh - 172px);
+  min-height: 440px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden; /* clip the SHELL corners only — never applied to .cometchat */
+  background: #fff;
+}
+
+.chat-list,
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.chat-list {
+  width: 100%;
+  flex: 1 1 0;
+}
+
+/* Bind the kit root (direct child) so it fills the pane and scrolls internally. */
+.chat-list > .cometchat,
+.chat-messages > .cometchat {
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.chat-thread {
+  flex: 1 1 0;
+}
+
+/* The message list must claim the space between header and composer and let the
+   kit scroll inside it. flex:1 1 0 + min-height:0 — no fixed height. */
+.chat-messages {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+/* Mobile: one pane at a time (list, or the open thread). */
+.chat-thread {
+  display: none;
+}
+.chat-shell.show-thread .chat-list {
+  display: none;
+}
+.chat-shell.show-thread .chat-thread {
+  display: flex;
+}
+
+@media (min-width: 860px) {
+  .chat-shell {
+    height: calc(100dvh - 132px);
+  }
+  /* Two panes side by side; selecting a thread keeps the list visible. */
+  .chat-list {
+    width: 340px;
+    flex: 0 0 340px;
+    border-right: 1px solid var(--border);
+    display: flex;
+  }
+  .chat-thread,
+  .chat-shell.show-thread .chat-thread {
+    display: flex;
+    flex: 1 1 0;
+  }
+  .chat-shell.show-thread .chat-list {
+    display: flex;
+  }
+}
+
+.chat-state {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 32px 24px;
+  color: var(--ink-500);
+}
+.chat-state-error {
+  color: var(--danger, #b91c1c);
+}
+
+/* Call overlays: scope to the EXACT kit classes (never a broad [class*="-call"]
+   selector, which would also match message-bubble call classes and black them
+   out). The ongoing/outgoing call surface needs a full-viewport container so the
+   WebRTC video isn't clipped by the app shell. */
+.cometchat-ongoing-call,
+.cometchat-outgoing-call {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+}
+.cometchat-incoming-call {
+  z-index: 1200;
+}

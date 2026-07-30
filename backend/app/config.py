@@ -28,13 +28,24 @@ class Settings(BaseSettings):
     reset_db_on_startup: bool = True  # demo: rebuild deterministic dataset each boot
     demo_password: str = "Passw0rd!"
 
-    # --- Phase B seams (documented, unused in Phase A) ---
-    # CometChat credentials will be read from the environment in Phase B.
-    # They are intentionally left empty here; no chat SDK is wired in Phase A.
+    # --- CometChat (Phase B) ---
+    # Read from the environment; never hard-code. Clients receive only
+    # `app_id` + `region` (+ a backend-minted auth token) — the REST API key is
+    # SERVER-ONLY and used here to provision users, mint tokens, and manage groups.
     cometchat_app_id: str = ""
     cometchat_region: str = ""
-    cometchat_auth_key: str = ""
-    cometchat_rest_api_key: str = ""
+    cometchat_auth_key: str = ""  # dev-only; not used server-side
+    cometchat_rest_api_key: str = ""  # fullAccess REST key — server-only secret
+
+    @property
+    def cometchat_configured(self) -> bool:
+        """True when the server has everything needed to call the REST API."""
+        return bool(self.cometchat_app_id and self.cometchat_region and self.cometchat_rest_api_key)
+
+    @property
+    def cometchat_base_url(self) -> str:
+        """Chat REST API base, e.g. https://<appId>.api-<region>.cometchat.io/v3"""
+        return f"https://{self.cometchat_app_id}.api-{self.cometchat_region}.cometchat.io/v3"
 
 
 @lru_cache

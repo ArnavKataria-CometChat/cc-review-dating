@@ -93,6 +93,22 @@ export interface AdminSettings {
   open_reports: number;
 }
 
+// ---- CometChat (Phase B) ----
+// The web client never sees the REST API key. The backend returns the
+// client-safe App ID + Region and mints a per-user auth token.
+export interface ChatConfig {
+  app_id: string;
+  region: string;
+  configured: boolean;
+}
+
+export interface ChatSession {
+  uid: string;
+  auth_token: string;
+  app_id: string;
+  region: string;
+}
+
 export interface DemoInfo {
   app: string;
   status: string;

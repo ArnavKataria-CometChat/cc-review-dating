@@ -138,4 +138,20 @@ class SettingsOut(BaseModel):
     open_reports: int
 
 
+# ---- CometChat (Phase B) ----
+class ChatConfigOut(BaseModel):
+    """Client-safe CometChat config — App ID + region only, never the REST key."""
+    app_id: str
+    region: str
+    configured: bool
+
+
+class ChatTokenOut(BaseModel):
+    """Backend-minted CometChat session for the authenticated caller."""
+    uid: str
+    auth_token: str
+    app_id: str
+    region: str
+
+
 TokenResponse.model_rebuild()

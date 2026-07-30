@@ -26,6 +26,14 @@ export function MatchDetailScreen({ route, navigation }: MemberStackProps<'Match
 
   const m = match.data;
 
+  function openConversation() {
+    // CometChat UID mirrors the app user id (see backend cometchat.uid_for).
+    navigation.navigate('Conversation', {
+      uid: String(m.other_user_id),
+      title: m.other_display_name,
+    });
+  }
+
   function confirmUnmatch() {
     Alert.alert('Unmatch?', `This removes your match with ${m.other_display_name}. Chat and calls (Phase B) end too.`, [
       { text: 'Cancel', style: 'cancel' },
@@ -61,22 +69,32 @@ export function MatchDetailScreen({ route, navigation }: MemberStackProps<'Match
           )}
         </View>
 
-        {/* ── Phase B seam ─────────────────────────────────────────────
-            Chat + voice/video "video date" live here, gated by the SAME
-            match check the backend exposes as `chat_unlocked`. Left
-            deliberately unbuilt in Phase A — no chat/SDK code yet. */}
+        {/* ── Phase B ──────────────────────────────────────────────────
+            1:1 chat + the voice/video "video date" open here. Both open the
+            same CometChat thread (the call buttons live on its header). Gated
+            by the SAME match check the backend exposes as `chat_unlocked` — a
+            block/unmatch revokes chat AND calling server-side. */}
         <Card>
           <Text style={styles.sectionTitle}>Conversation</Text>
           {m.chat_unlocked ? (
             <>
               <Text style={styles.muted}>
-                Chat is unlocked for this match. Messaging and video dates arrive in Phase B.
+                You matched — say hi, or start a video date from the chat header.
               </Text>
               <View style={styles.ctaRow}>
-                <Button title="💬  Message" variant="secondary" disabled onPress={() => {}} style={{ flex: 1 }} />
-                <Button title="📹  Video date" variant="secondary" disabled onPress={() => {}} style={{ flex: 1 }} />
+                <Button
+                  title="💬  Message"
+                  variant="secondary"
+                  onPress={openConversation}
+                  style={{ flex: 1 }}
+                />
+                <Button
+                  title="📹  Video date"
+                  variant="secondary"
+                  onPress={openConversation}
+                  style={{ flex: 1 }}
+                />
               </View>
-              <Text style={styles.phaseNote}>Coming in Phase B (CometChat)</Text>
             </>
           ) : (
             <Text style={styles.muted}>

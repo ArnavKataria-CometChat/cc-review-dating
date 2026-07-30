@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import cometchat
 from ..database import get_db
 from ..deps import require_member
 from ..models import Match, User
@@ -51,5 +52,10 @@ def unmatch(match_id: int, user: User = Depends(require_member), db: Session = D
     if m is None or user.id not in (m.user_a_id, m.user_b_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Match not found")
     other_id = m.user_b_id if m.user_a_id == user.id else m.user_a_id
+    other = db.get(User, other_id)
     revoke_match_between(db, user.id, other_id)
     db.commit()
+    # Tear down chat + calling in CometChat: block both directions so a just-revoked
+    # pair cannot message or start/continue a call.
+    if other is not None:
+        cometchat.revoke_pair(user, other)

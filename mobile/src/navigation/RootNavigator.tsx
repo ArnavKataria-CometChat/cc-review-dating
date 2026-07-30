@@ -5,6 +5,8 @@ import { useAuth } from '../auth/AuthContext';
 import { LoginScreen } from '../screens/LoginScreen';
 import { Loading, Screen } from '../components/ui';
 import { colors } from '../theme';
+import { CometChatProvider } from '../cometchat/CometChatProvider';
+import type { Me } from '../api/types';
 import { MemberNavigator } from './MemberNavigator';
 import { AdminNavigator, ModeratorNavigator, SupportNavigator } from './StaffNavigators';
 
@@ -31,13 +33,17 @@ export function RootNavigator() {
       ) : !user ? (
         <LoginScreen />
       ) : (
-        <RoleNavigator role={user.role} />
+        // Log the signed-in user into CometChat (init + backend-token login) and
+        // host the app-wide call overlays; keyed on the app user id.
+        <CometChatProvider userId={user.id}>
+          <RoleNavigator role={user.role} />
+        </CometChatProvider>
       )}
     </NavigationContainer>
   );
 }
 
-function RoleNavigator({ role }: { role: string }) {
+function RoleNavigator({ role }: { role: Me['role'] }) {
   switch (role) {
     case 'moderator':
       return <ModeratorNavigator />;

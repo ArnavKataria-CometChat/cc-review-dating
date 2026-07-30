@@ -1,17 +1,20 @@
-# Kindred — Dating App (Web client, Phase A baseline)
+# Kindred — Dating App (Web client)
 
 Next.js (App Router, TypeScript) web client for the Kindred dating app. Members
 discover and like each other; a **mutual like creates a match**; moderators keep
 it safe; support helps; admins own the platform.
 
-> **Phase A baseline — no chat/calling.** There is no CometChat, no chat SDK, and
-> no websocket scaffolding here. The screens that Phase B will extend (a "Chats"
-> nav tab, and the message/call buttons on a match) are present as **disabled
-> seams** so the feature drops in without reshaping the app.
+> **Phase B — CometChat integrated.** Chat + voice/video calling are wired via
+> the CometChat React UI Kit v6. A one-tap **"Chats"** tab lives on every role's
+> dashboard nav and opens a conversation inbox: members see their mutual-match
+> **1:1** threads (chat + voice/video "video date"); moderator/support/admin see
+> the staff-only report-escalation **groups** (group chat + group voice/video).
+> The client holds **no CometChat secrets** — the backend mints a per-user auth
+> token (see [Backend contract](#backend-contract-what-this-client-expects)).
 
 Part of a monorepo. This folder is the **web** client. It talks to the FastAPI
 backend in [`../backend`](../backend) over REST. Every user has a stable
-server-side id + role (JWT), which Phase B maps 1:1 to CometChat users.
+server-side id + role (JWT), which the backend maps 1:1 to CometChat users.
 
 ## Stack
 
@@ -36,14 +39,14 @@ backend. Signing in routes each role to its own home:
 
 `admin` implicitly satisfies the moderator/support guards (matches the backend).
 
-### Primary navigation (extensible for Phase B)
+### Primary navigation (the Chats tab)
 
 The signed-in shell (`src/components/AppShell.tsx`) renders a **bottom nav**
 (mobile) and **side nav** (desktop) from a per-role config
-(`src/components/nav-config.ts`). The member nav reserves a **"Chats"** slot —
-rendered but disabled with a `SOON` marker — so the Phase-B CometChat tab becomes
-a one-tap entry with no restructuring. Staff navs reserve an **"Escalations"**
-slot for the per-report staff-only review group.
+(`src/components/nav-config.ts`). **Every role** has a **"Chats"** entry pointing
+at `/chats` — same label, icon, and destination, one tap from the dashboard.
+CometChat scopes each user's conversations for us, so the single inbox shows a
+member their 1:1 match threads and shows staff their report-escalation groups.
 
 ### No people-photos (by design)
 
@@ -73,9 +76,21 @@ GET  /support/queue · GET /support/accounts/{id}
 GET  /admin/settings · GET /admin/staff · PATCH /admin/staff/{id}/role?role=
 GET  /admin/audit
 GET  /                       → demo logins + shared password (shown on /login)
+
+# CometChat (Phase B) — the client never sees the REST API key
+GET  /chat/config            → { app_id, region, configured }
+POST /chat/token             → { uid, auth_token, app_id, region }
 ```
 
-Types mirror `../backend/app/schemas.py` in `src/lib/types.ts`.
+`POST /chat/token` provisions the caller's CometChat user (with RBAC role) and
+mints a per-user **auth token**; the UID is derived from the JWT server-side, so
+a caller can only ever mint a token for themselves. The client inits the UI Kit +
+Calls SDK with the returned `app_id`/`region` and logs in via
+`loginWithAuthToken(auth_token)` — no App ID/Region/key ever ships in the bundle.
+If CometChat is unconfigured, `POST /chat/token` returns **503** and the client
+degrades gracefully (the Chats inbox shows a "not configured" notice; every other
+screen is unaffected). Types mirror `../backend/app/schemas.py` in
+`src/lib/types.ts`.
 
 ## Demo logins
 
@@ -141,22 +156,41 @@ src/
     page.tsx              # role-aware landing redirect
     login/page.tsx        # login + one-tap demo cards
     discovery/            # member: swipe deck
-    matches/              # member: list + [id] detail (+ Phase-B chat seam)
+    chats/                # Chats inbox route (every role) — dynamic, client-only
+    matches/              # member: list + [id] detail (chat/call deep-link)
     profile/              # member: profile edit
     moderation/           # moderator: queue, members/[id], photos
     support/              # support: help queue + account lookup
     admin/                # admin: overview, staff, audit
   components/             # AppShell, RequireRole, Avatar, Modal, ui, nav-config
-  lib/                    # api client, auth context, types
+  lib/
+    api.ts, auth-context.tsx, types.ts
+    cometchat/            # Phase B — the whole CometChat integration
+      CometChatGate.tsx   #   auth-gated, SSR-safe (ssr:false) mount in layout
+      provider.tsx        #   init chat+calls SDK, login via backend token, ctx
+      CallManager.tsx     #   app-wide IncomingCall + callee-side call teardown
+      ChatInbox.tsx       #   conversation list + 1:1/group thread + call buttons
+      errors.ts           #   pretty-print CometChat exceptions
 ```
 
-## Phase B seams (left unbuilt on purpose)
+## CometChat integration (Phase B)
 
-- **`/chats` nav tab** — reserved, disabled `SOON` entry in the member nav.
-- **Match detail** — Message / Call / Video buttons rendered but disabled, gated
-  on `match.chat_unlocked` (the backend's single match+block gate). A block or
-  unmatch flips `active`/`chat_unlocked` off, so Phase B chat + calling tear down
-  with it.
-- **Escalations** — moderator/support navs reserve an "Escalations" slot for the
-  per-report staff-only (moderator + support + admin, never members) review
-  group; escalating a report in member detail surfaces the Phase-B note.
+- **Chats tab** — `/chats`, in **every** role's nav (`nav-config.ts`). One tap to
+  a `CometChatConversations` inbox + message thread. The kit scopes conversations
+  per user, so one surface serves both **1:1** (member matches) and **group**
+  (staff escalations) conversations.
+- **Calling** — voice + video call buttons sit on **both** the 1:1 and the group
+  thread header (`CometChatCallButtons` via the header's `auxiliaryButtonView`).
+  `CometChatIncomingCall` is mounted app-wide (`CallManager`) so a "video date"
+  rings on any screen.
+- **Call teardown** — `CallManager` registers an explicit callee-side teardown
+  (Chat SDK `onCallEndedMessageReceived` + kit `ccCallEnded`/`ccCallRejected`)
+  that calls `CometChatCalls.leaveSession()` + `CometChat.clearActiveCall()`, so
+  when the remote party ends a call the callee's session is released and the next
+  call connects instead of returning "busy".
+- **Match gating** — the match detail's Message / voice·video buttons deep-link to
+  `/chats?uid=<other_user_id>` only when `match.chat_unlocked`. A block/unmatch
+  flips the backend gate off **and** blocks the CometChat pair, so a revoked pair
+  can neither message nor call.
+- **Auth** — production token flow only; the client never holds a REST key or
+  Auth Key (see the backend contract above).

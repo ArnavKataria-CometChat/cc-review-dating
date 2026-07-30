@@ -9,6 +9,7 @@ from .database import Base, SessionLocal, engine
 from .routers import (
     admin,
     auth,
+    chat,
     discovery,
     likes,
     matches,
@@ -56,6 +57,7 @@ app.include_router(reports.router)
 app.include_router(moderation.router)
 app.include_router(support.router)
 app.include_router(admin.router)
+app.include_router(chat.router)
 
 
 @app.get("/", tags=["meta"])

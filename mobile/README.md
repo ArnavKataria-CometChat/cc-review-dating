@@ -1,17 +1,18 @@
-# Sparkmatch — Mobile (Phase A baseline)
+# Sparkmatch — Mobile
 
 The **React Native (Expo)** client for the Sparkmatch dating app — one codebase that
 ships to **Android and iOS**. Members build a profile, swipe through a discovery deck,
 and match on a mutual like; moderators keep it safe; support assists; admins own the
 platform.
 
-> **Phase A baseline — no chat/calling and no CometChat.** Messaging + voice/video
-> "video dates" are deliberately left as **seams** (clearly marked in the code) for
-> Phase B. See [Phase B seams](#phase-b-seams).
+> **Phase B (CometChat) is integrated.** Matched members get 1:1 chat + voice/video
+> "video dates"; escalated reports open a staff-only group with group chat + group
+> voice/video. A **Chats** entry lives on every role's dashboard. See
+> [Phase B — CometChat](#phase-b--cometchat).
 
 Part of a monorepo. This folder is the **android-ios** client. It consumes the
 **FastAPI backend** in [`../backend`](../backend) over REST. Every user has a stable
-server-side `id` + `role`, which Phase B maps 1:1 to CometChat users.
+server-side `id` + `role`, which the backend maps 1:1 to CometChat users.
 
 ---
 
@@ -20,13 +21,14 @@ server-side `id` + `role`, which Phase B maps 1:1 to CometChat users.
 - **Expo SDK 57**, React Native 0.86, React 19, **TypeScript** (strict).
 - **React Navigation** (native-stack + bottom-tabs) — role-selected navigators.
 - **AsyncStorage** for JWT session persistence.
-- No chat SDKs, no websockets, no CometChat (Phase A constraint).
+- **CometChat** React Native UI Kit v5 (`@cometchat/chat-uikit-react-native`) +
+  Chat SDK + Calls SDK v5 for 1:1 / group chat and voice/video calling.
 
 ## Project layout
 
 ```
 mobile/
-├── App.tsx                     # providers (SafeArea, Auth) + RootNavigator
+├── App.tsx                     # wrapper chain (Gesture/SafeArea/CometChat theme+i18n/Auth) + RootNavigator
 ├── app.json                    # Expo config (name, ids, extra.apiUrl)
 ├── verify.sh                   # build gate: tsc --noEmit + expo prebuild (android+ios)
 ├── .env.example                # EXPO_PUBLIC_API_URL (no secrets committed)
@@ -37,10 +39,16 @@ mobile/
     │   ├── types.ts            # TS mirror of backend Pydantic schemas
     │   └── client.ts           # typed fetch client (one method per endpoint)
     ├── auth/AuthContext.tsx    # session state, login/logout, token rehydration
+    ├── cometchat/              # Phase B: CometChat integration
+    │   ├── session.ts          # init (UIKit + Calls) + backend-token login/logout
+    │   ├── CometChatProvider.tsx  # ready-gate + hosts the call overlays
+    │   └── CallSurfaces.tsx    # incoming/outgoing/ongoing overlays + call-teardown
     ├── hooks/useAsync.ts       # tiny data-fetch hook (loading/error/reload-on-focus)
     ├── components/             # Avatar (initials-only), ui primitives, modals
     ├── navigation/             # param lists + role navigators (member/mod/support/admin)
-    └── screens/                # Login + per-role screens
+    └── screens/
+        ├── chat/               # ChatsScreen (inbox) + ConversationScreen (1:1 + group)
+        └── ...                 # Login + per-role screens
 ```
 
 ## RBAC (client half)
@@ -94,6 +102,8 @@ Base URL from `EXPO_PUBLIC_API_URL` (see `.env.example`). All authed calls send
 | `GET /support/accounts/{id}` | support | limited account view |
 | `GET /admin/settings` · `/staff` · `/audit` | admin | platform overview |
 | `PATCH /admin/staff/{id}/role?role=` | admin | promote/demote staff |
+| `GET /chat/config` | any | `{app_id, region, configured}` — client bootstrap, no secrets |
+| `POST /chat/token` | any | `{uid, auth_token, app_id, region}` — per-user CometChat auth token (UID derived server-side) |
 
 Types live in `src/api/types.ts`; the callable surface is `src/api/client.ts`.
 
@@ -141,30 +151,58 @@ platform-aware default automatically.
 
 Runs, exiting non-zero on any failure:
 
-1. `tsc --noEmit` — TypeScript type-check.
+1. `tsc --noEmit` — TypeScript type-check of **project code**. The CometChat UI Kit
+   ships raw `.tsx` and points its `types` at that source, so tsc also reports
+   ~37 kit-internal errors from `node_modules`; the gate filters those out and
+   fails only on errors in our own code.
 2. `npx expo prebuild --clean --no-install --platform all` — generates the native
    Android + iOS projects from `app.json` (the managed-Expo native build gate).
 
 ## Configuration
 
 Env-based; no secrets in source. `EXPO_PUBLIC_API_URL` (env) → `expo.extra.apiUrl`
-(app.json) → platform-aware localhost default. There are **no** CometChat keys in
-Phase A — the frontend will authenticate to CometChat with a **backend-issued token**
-in Phase B (secrets stay server-side).
+(app.json) → platform-aware localhost default. **No CometChat keys live in the app** —
+the client fetches its App ID + region and a per-user auth token from the backend
+(secrets stay server-side). See [Phase B — CometChat](#phase-b--cometchat).
 
 ---
 
-## Phase B seams
+## Phase B — CometChat
 
-Left unbuilt on purpose (no chat/SDK code in Phase A):
+Chat + voice/video calling, wired to honor the dating privacy model. The mobile app
+holds **no CometChat secrets**: it bootstraps from the backend
+(`GET /chat/config` → App ID + region, `POST /chat/token` → per-user **auth token**),
+inits the Chat + Calls SDKs, and logs in with the token. The CometChat Auth Key + REST
+API Key never leave the server. The UID is the app user id (`cometchat.uid_for`).
 
-- **Extensible primary nav.** The member bottom-tab bar in
-  `src/navigation/MemberNavigator.tsx` has a marked insertion point — adding a
-  one-tap **Chats** tab is a single `<Tab.Screen>` registration.
-- **Match-gated conversation.** `MatchDetailScreen` surfaces the chat + **video date**
-  call buttons, disabled and gated on the backend's `chat_unlocked` flag (active mutual
-  match, neither side blocked). Unmatch/block already revoke it server-side.
-- **Report escalation → staff group.** Setting a report to `escalated` (moderator
-  member-detail screen) is the trigger for Phase B's **staff-only** review group
-  (moderator + support + admin — never members).
-- **CometChat auth.** No keys client-side; Phase B fetches a backend-issued token.
+**Where chat lives (one tap from every dashboard):**
+
+| Role | Chats affordance |
+|------|------------------|
+| **member** | **Chats** bottom tab (💬, beside Discover/Matches/Profile) |
+| **moderator / support / admin** | **💬 Chats** button in the dashboard app bar (home screen) |
+
+**Both conversation kinds are built:**
+
+- **1:1 (direct)** — matched member↔member. Opened from the inbox or the
+  `MatchDetail` "Message" / "Video date" buttons (gated on `chat_unlocked`). Voice +
+  video call buttons render on the thread header.
+- **Group** — the staff-only report-escalation group (backend GUID `report-<id>`).
+  Group chat + group voice/video from the same thread header. Members are never in it.
+
+**Gating is server-side.** The backend only surfaces a 1:1 conversation while a Match is
+active and blocks unmatched/blocked pairs in CometChat (killing chat AND calling both
+directions); it owns the staff report groups. The client never decides who may talk.
+
+**Call-teardown frame** (`src/cometchat/CallSurfaces.tsx`). The call overlays
+(incoming/outgoing/ongoing) mount at the app root so calls ring on any screen. An
+explicit teardown fires on the Chat-SDK `onCallEndedMessageReceived` (the call-status
+message that reaches the **callee**) and the UI-Kit `ccCallEnded` event — it dismisses
+the call UI on the callee side (not just the ender's) and releases the session
+(`CometChatCalls.endSession()` + `CometChat.clearActiveCall()`) so a subsequent call
+connects instead of returning "busy".
+
+**Native config.** Camera / microphone / media permissions are declared in `app.json`
+(`ios.infoPlist` + `android.permissions`) and applied by `expo prebuild`. Calls need a
+custom dev client / prebuild — **not Expo Go**. VoIP push (ring while
+backgrounded/terminated) is out of scope here; calling is in-app foreground.

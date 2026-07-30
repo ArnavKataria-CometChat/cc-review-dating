@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from .. import cometchat
 from ..database import get_db
 from ..deps import require_member
 from ..models import Role, User
@@ -29,6 +30,10 @@ def post_like(
 
     match = record_like_and_maybe_match(db, user.id, body.to_user_id, body.kind)
     db.commit()
+    if match is not None:
+        # Mutual match unlocks 1:1 chat + calling — ensure a prior block (from a
+        # previous unmatch) is cleared so the CometChat conversation works again.
+        cometchat.restore_pair(user, target)
     return LikeResult(
         recorded=True,
         matched=match is not None,

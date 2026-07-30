@@ -2,6 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from .. import cometchat
 from ..database import get_db
 from ..deps import require_member
 from ..models import Block, Report, User
@@ -54,9 +55,13 @@ def create_block(
     if existing:
         return existing
 
+    blocked = db.get(User, body.blocked_user_id)
     block = Block(user_id=user.id, blocked_user_id=body.blocked_user_id)
     db.add(block)
     revoke_match_between(db, user.id, body.blocked_user_id)
     db.commit()
     db.refresh(block)
+    # Block revokes chat + calling in CometChat too (symmetric, both directions).
+    if blocked is not None:
+        cometchat.revoke_pair(user, blocked)
     return block

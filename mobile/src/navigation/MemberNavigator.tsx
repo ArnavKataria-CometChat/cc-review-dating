@@ -8,6 +8,8 @@ import { MatchesScreen } from '../screens/member/MatchesScreen';
 import { ProfileScreen } from '../screens/member/ProfileScreen';
 import { MatchDetailScreen } from '../screens/member/MatchDetailScreen';
 import { EditProfileScreen } from '../screens/member/EditProfileScreen';
+import { ChatsScreen } from '../screens/chat/ChatsScreen';
+import { ConversationScreen } from '../screens/chat/ConversationScreen';
 import { colors } from '../theme';
 import type { MemberStackParamList, MemberTabParamList } from './types';
 
@@ -42,7 +44,11 @@ function MemberTabs() {
         component={MatchesScreen}
         options={{ tabBarIcon: ({ color }) => <TabIcon glyph="💞" color={color} /> }}
       />
-      {/* Phase B: <Tab.Screen name="Chats" component={ChatsScreen} ... /> slots in here. */}
+      <Tab.Screen
+        name="Chats"
+        component={ChatsScreen}
+        options={{ tabBarIcon: ({ color }) => <TabIcon glyph="💬" color={color} /> }}
+      />
       <Tab.Screen
         name="Profile"
         component={ProfileScreen}
@@ -73,6 +79,8 @@ export function MemberNavigator() {
         component={EditProfileScreen}
         options={{ title: 'Edit profile' }}
       />
+      {/* Phase B: a matched member opens the 1:1 thread here (from the inbox or MatchDetail). */}
+      <Stack.Screen name="Conversation" component={ConversationScreen} options={{ title: 'Chat' }} />
     </Stack.Navigator>
   );
 }

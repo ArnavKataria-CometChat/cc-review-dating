@@ -9,6 +9,8 @@ import type {
   AuthPayload,
   AuditEntry,
   Block,
+  ChatConfig,
+  ChatSession,
   DemoInfo,
   DiscoveryCard,
   LikeKind,
@@ -192,4 +194,12 @@ export const api = {
       query: { role },
     }),
   adminAudit: () => request<AuditEntry[]>("/admin/audit"),
+
+  // ---- CometChat (Phase B) ----
+  // Client-safe bootstrap config (App ID + Region only — never the REST key).
+  chatConfig: () => request<ChatConfig>("/chat/config"),
+  // Provision the caller's CometChat user (with role) and mint an auth token.
+  // UID is derived from the session server-side, so a caller can only mint
+  // a token for themselves.
+  chatToken: () => request<ChatSession>("/chat/token", { method: "POST" }),
 };

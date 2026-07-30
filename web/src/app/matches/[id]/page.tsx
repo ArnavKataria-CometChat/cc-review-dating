@@ -142,31 +142,50 @@ function MatchDetailInner() {
             Matched {fmtDate(match.created_at)}
           </p>
 
-          {/* Phase B seam: chat + video-date, gated on the SAME match check the
-              backend exposes via `chat_unlocked`. Rendered but not wired here. */}
+          {/* Chat + video-date, gated on the SAME match check the backend
+              exposes via `chat_unlocked`. Opens the CometChat thread where the
+              voice/video call buttons live (a block/unmatch revokes both). */}
           <div className="chat-seam">
             <div className="spread">
               <div>
                 <strong>Chat & Video date</strong>
                 <div className="tiny muted">
                   {match.chat_unlocked
-                    ? "Unlocked by your mutual match — arrives in Phase B."
+                    ? "Unlocked by your mutual match. Voice & video calls live in the chat header."
                     : "Locked — a block or unmatch revoked this conversation."}
                 </div>
               </div>
-              <span className="badge badge-rose">Phase B</span>
+              {match.chat_unlocked ? (
+                <span className="badge badge-green">chat ready</span>
+              ) : (
+                <span className="badge badge-red">revoked</span>
+              )}
             </div>
-            <div className="row" style={{ marginTop: 12 }}>
-              <button className="btn btn-primary" disabled title="Coming in Phase B">
-                💬 Message
-              </button>
-              <button className="btn btn-outline" disabled title="Coming in Phase B">
-                📞 Call
-              </button>
-              <button className="btn btn-outline" disabled title="Coming in Phase B">
-                🎥 Video
-              </button>
-            </div>
+            {match.chat_unlocked ? (
+              <div className="row" style={{ marginTop: 12 }}>
+                <Link
+                  href={`/chats?uid=${match.other_user_id}`}
+                  className="btn btn-primary"
+                >
+                  💬 Message
+                </Link>
+                <Link
+                  href={`/chats?uid=${match.other_user_id}`}
+                  className="btn btn-outline"
+                >
+                  📞 Voice / 🎥 Video
+                </Link>
+              </div>
+            ) : (
+              <div className="row" style={{ marginTop: 12 }}>
+                <button className="btn btn-primary" disabled title="Chat is locked">
+                  💬 Message
+                </button>
+                <button className="btn btn-outline" disabled title="Chat is locked">
+                  📞 Voice / 🎥 Video
+                </button>
+              </div>
+            )}
           </div>
 
           <div className="divider" style={{ margin: "18px 0" }} />

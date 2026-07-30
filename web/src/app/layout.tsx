@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth-context";
+import CometChatGate from "@/lib/cometchat/CometChatGate";
 
 export const metadata: Metadata = {
   title: "Kindred — Dating",
@@ -23,7 +24,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <CometChatGate>{children}</CometChatGate>
+        </AuthProvider>
       </body>
     </html>
   );

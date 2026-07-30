@@ -10,6 +10,8 @@ import type {
   AdminSettings,
   AuditEntry,
   Block,
+  ChatConfig,
+  ChatToken,
   DiscoveryCard,
   LikeKind,
   LikeResult,
@@ -142,6 +144,10 @@ export const api = {
   changeStaffRole: (userId: number, role: Role) =>
     request<User>('PATCH', `/admin/staff/${userId}/role?role=${role}`),
   adminAudit: () => request<AuditEntry[]>('GET', '/admin/audit'),
+
+  // ---- Phase B: CometChat session (any role) ----
+  chatConfig: () => request<ChatConfig>('GET', '/chat/config'),
+  chatToken: () => request<ChatToken>('POST', '/chat/token'),
 
   // ---- Meta ----
   root: () =>

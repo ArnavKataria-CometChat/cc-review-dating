@@ -3,9 +3,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import cometchat
 from ..database import get_db
 from ..deps import require_moderator
-from ..models import AuditLog, Profile, Report, ReportStatus, User, UserStatus
+from ..models import AuditLog, Profile, Report, ReportStatus, Role, User, UserStatus
 from ..schemas import (
     MeOut,
     ModerationAction,
@@ -62,7 +63,28 @@ def update_report_status(
     )
     db.commit()
     db.refresh(report)
+    _sync_escalation_group(db, report)
     return report
+
+
+def _sync_escalation_group(db: Session, report: Report) -> None:
+    """Open/close the CometChat staff-only review group as a report escalates/resolves.
+
+    The group holds moderators + support + admins only — NEVER the reported member or
+    reporter — preserving the dating privacy model (escalation creates no member↔member
+    conversation).
+    """
+    if report.status is ReportStatus.escalated:
+        staff = list(
+            db.scalars(
+                select(User)
+                .where(User.role.in_([Role.moderator, Role.support, Role.admin]))
+                .order_by(User.role, User.id)
+            )
+        )
+        cometchat.open_report_group(report.id, staff)
+    elif report.status in (ReportStatus.resolved, ReportStatus.dismissed):
+        cometchat.close_report_group(report.id)
 
 
 @router.post("/members/{user_id}/warn", response_model=UserOut)
