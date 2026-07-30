@@ -14,7 +14,8 @@
  * an error rather than a thread.
  */
 import React, { useLayoutEffect } from 'react';
-import { Platform, View } from 'react-native';
+import { Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 
 import { CometChat } from '@cometchat/chat-sdk-react-native';
@@ -68,7 +69,10 @@ export function ConversationScreen({ route }: { route: { params: ConversationPar
   const { user, group } = target.data;
 
   return (
-    <View style={{ flex: 1 }}>
+    // Top inset so the message header (peer name + voice/video call buttons) sits
+    // BELOW the status bar rather than edge-to-edge under it — otherwise the header
+    // is hidden and its call buttons fall in the status-bar touch region (untappable).
+    <SafeAreaView style={{ flex: 1 }} edges={['top']}>
       <CometChatMessageHeader
         user={user}
         group={group}
@@ -90,6 +94,6 @@ export function ConversationScreen({ route }: { route: { params: ConversationPar
         group={group}
         keyboardAvoidingViewProps={Platform.OS === 'android' ? {} : { behavior: 'padding' }}
       />
-    </View>
+    </SafeAreaView>
   );
 }
