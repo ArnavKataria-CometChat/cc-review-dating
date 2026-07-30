@@ -50,7 +50,8 @@
     },
     "plugins": [
       "react-native-video",
-      "react-native-localize"
+      "react-native-localize",
+      "./plugins/withCometChatModularHeaders"
     ]
   }
 }
