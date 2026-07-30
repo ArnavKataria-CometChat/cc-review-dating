@@ -17,7 +17,7 @@
  * (b) clears the local + active call session so the next call connects.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 
 import { CometChat } from '@cometchat/chat-sdk-react-native';
 import { CometChatCalls } from '@cometchat/calls-sdk-react-native';
@@ -63,13 +63,30 @@ export function CallSurfaces() {
       }
     };
 
-    // Chat SDK socket — incoming/cancel + the callee-side call-ended message.
+    /**
+     * Bridge whoever is in the call into the ONGOING view. This is the piece the
+     * CALLER was missing: when the remote answers, the caller must transition from
+     * the "Calling..." (outgoing) screen to the ongoing call. Previously
+     * `onOutgoingCallAccepted` only did `setOutgoingCall(null)` and the app relied
+     * on `ccShowOngoingCall`, which does NOT fire for the caller — so the caller
+     * sat on "Calling..." forever while the callee joined a solo session.
+     */
+    const showOngoing = (call: CometChat.Call) => {
+      setIncomingCall(null);
+      setOutgoingCall(null);
+      setOngoingCall(call);
+    };
+
+    // Chat SDK socket — incoming/cancel + the caller's remote-answered signal +
+    // the callee-side call-ended message.
     CometChat.addCallListener(
       CALL_LISTENER_ID,
       new CometChat.CallListener({
         onIncomingCallReceived: (call: CometChat.Call) => setIncomingCall(call),
         onIncomingCallCancelled: () => setIncomingCall(null),
-        onOutgoingCallAccepted: () => setOutgoingCall(null),
+        // The CALLER's authoritative "remote answered" signal — mount the ongoing
+        // call so the caller actually joins the session (not just dismiss "Calling").
+        onOutgoingCallAccepted: (call: CometChat.Call) => showOngoing(call),
         onOutgoingCallRejected: () => setOutgoingCall(null),
         // Fires on BOTH sides when a 1:1 call ends (and when the last remote peer
         // leaves) — this is the signal the kit does NOT act on for the callee.
@@ -80,11 +97,10 @@ export function CallSurfaces() {
     // UI-Kit events fired by the kit's CallButtons / MessageHeader on tap.
     CometChatUIEventHandler.addCallListener(CALL_LISTENER_ID, {
       ccOutgoingCall: ({ call }: { call: CometChat.Call }) => setOutgoingCall(call),
-      ccShowOngoingCall: ({ call }: { call: CometChat.Call }) => {
-        setIncomingCall(null);
-        setOutgoingCall(null);
-        setOngoingCall(call);
-      },
+      // Kit-side accept signal — same ongoing transition (belt-and-suspenders with
+      // the SDK onOutgoingCallAccepted above; whichever path fires bridges in).
+      ccCallAccepted: ({ call }: { call: CometChat.Call }) => showOngoing(call),
+      ccShowOngoingCall: ({ call }: { call: CometChat.Call }) => showOngoing(call),
       // Local hang-up path — same teardown so the ender is cleaned up too.
       ccCallEnded: () => teardownCall(),
       ccCallRejected: () => teardownCall(),
@@ -118,19 +134,31 @@ export function CallSurfaces() {
         </View>
       ) : null}
 
-      {ongoingCall ? (
-        <View style={StyleSheet.absoluteFill}>
-          <CometChatOngoingCall
-            sessionID={ongoingCall.getSessionId()}
-            callSettingsBuilder={
-              new CometChatCalls.CallSettingsBuilder().setIsAudioOnlyCall(
-                ongoingCall.getType() === CometChat.CALL_TYPE.AUDIO,
-              ) as unknown as typeof CometChatCalls.CallSettingsBuilder
-            }
-            onError={() => setOngoingCall(null)}
-          />
-        </View>
-      ) : null}
+      {/* Render the ongoing call in a Modal so it sits ABOVE the kit's own
+          outgoing-call modal (the message-header CallButtons put up their own
+          "Calling..." modal that does not reliably hand off to the ongoing view
+          for the caller; without a Modal here the connected call renders BEHIND
+          that stuck overlay even though media is already flowing). */}
+      <Modal
+        visible={!!ongoingCall}
+        animationType="fade"
+        onRequestClose={() => setOngoingCall(null)}
+        statusBarTranslucent
+      >
+        {ongoingCall ? (
+          <View style={StyleSheet.absoluteFill}>
+            <CometChatOngoingCall
+              sessionID={ongoingCall.getSessionId()}
+              callSettingsBuilder={
+                new CometChatCalls.CallSettingsBuilder().setIsAudioOnlyCall(
+                  ongoingCall.getType() === CometChat.CALL_TYPE.AUDIO,
+                ) as unknown as typeof CometChatCalls.CallSettingsBuilder
+              }
+              onError={() => setOngoingCall(null)}
+            />
+          </View>
+        ) : null}
+      </Modal>
     </>
   );
 }
